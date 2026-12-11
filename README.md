@@ -73,6 +73,14 @@ Netflix. Cada hora enlaza a la compra de entradas en la web del cine.
   id es el de la URL de Sensacine).
 - API: `GET /cines` y `POST /cines/refresh` (máximo una vez cada 30 min).
 
+## Uso detrás de un proxy (dashboard)
+
+La app funciona bajo cualquier ruta (p. ej. `/p/8000/` del dashboard): las rutas
+son relativas y la dirección de la API se deduce de la página. Como ese proxy
+solo reenvía `GET`, `GET /scan` y `GET /cines/refresh` hacen lo mismo que sus
+versiones `POST` (que se mantienen). `/scan` valida el usuario, reutiliza un
+escaneo idéntico ya en marcha y admite como mucho 3 a la vez.
+
 ## Limitaciones que debes conocer (importante)
 
 - **Letterboxd no tiene API pública de acceso libre.** Esto scrapea HTML.

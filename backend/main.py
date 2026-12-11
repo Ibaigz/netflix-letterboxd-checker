@@ -1,12 +1,13 @@
 import asyncio
 import logging
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -77,21 +78,37 @@ JOBS: dict[str, dict] = {}
 DELAY_BETWEEN_FILMS = 0.4  # segundos, cortesía con Letterboxd/JustWatch
 
 
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
+MAX_RUNNING_SCANS = 3
+
+
 class ScanRequest(BaseModel):
     username: str
     list_type: str = "watchlist"  # "watchlist" o "watched"
 
 
-@app.post("/scan")
-async def start_scan(req: ScanRequest):
-    username = req.username.strip()
+def _start_scan(username: str, list_type: str) -> dict:
+    username = username.strip()
     if not username:
         raise HTTPException(400, "Falta el usuario de Letterboxd")
-    if req.list_type not in ("watchlist", "watched"):
+    if not USERNAME_RE.match(username):
+        raise HTTPException(400, "Usuario de Letterboxd no válido (solo letras, números, guiones y guiones bajos)")
+    if list_type not in ("watchlist", "watched"):
         raise HTTPException(400, "list_type debe ser 'watchlist' o 'watched'")
+
+    key = (username.lower(), list_type)
+    running = [(jid, j) for jid, j in JOBS.items() if j["status"] == "running"]
+    # Un escaneo igual ya en marcha se reutiliza: evita duplicar peticiones a
+    # Letterboxd si se pulsa dos veces o se repite la petición.
+    for jid, j in running:
+        if j.get("key") == key:
+            return {"job_id": jid}
+    if len(running) >= MAX_RUNNING_SCANS:
+        raise HTTPException(429, "Hay demasiados escaneos en marcha. Prueba en un par de minutos.")
 
     job_id = str(uuid.uuid4())
     JOBS[job_id] = {
+        "key": key,
         "status": "running",  # running | done | error
         "total": 0,
         "done": 0,
@@ -101,8 +118,20 @@ async def start_scan(req: ScanRequest):
         "errors": [],  # errores por película (JustWatch/Letterboxd), no cortan el escaneo
         "error": None,  # error que corta el escaneo entero
     }
-    asyncio.create_task(_run_scan(job_id, username, req.list_type))
+    asyncio.create_task(_run_scan(job_id, username, list_type))
     return {"job_id": job_id}
+
+
+@app.post("/scan")
+async def start_scan(req: ScanRequest):
+    return _start_scan(req.username, req.list_type)
+
+
+@app.get("/scan")
+async def start_scan_get(username: str = Query(...), list_type: str = "watchlist"):
+    """Igual que POST /scan. Existe para poder usarse a través del proxy del
+    dashboard, que solo reenvía peticiones GET."""
+    return _start_scan(username, list_type)
 
 
 async def _run_scan(job_id: str, username: str, list_type: str):
@@ -181,7 +210,7 @@ async def get_cines():
             "desactualizado": cines.is_stale(data)}
 
 
-@app.post("/cines/refresh")
+@app.api_route("/cines/refresh", methods=["GET", "POST"])
 async def refresh_cines():
     if _cines_state["running"]:
         return {"ok": True, "estado": "ya se está actualizando"}

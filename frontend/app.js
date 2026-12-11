@@ -79,9 +79,16 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
   };
 
+  // La API cuelga de la misma ruta que la página: en la raíz es el origen, y
+  // detrás de un proxy (p. ej. /p/8000/ del dashboard) es esa ruta. Así no
+  // depende de en qué puerto o ruta se sirva.
   function defaultApi() {
-    return location.protocol.startsWith("http") ? location.origin : "http://localhost:8000";
+    if (!location.protocol.startsWith("http")) return "http://localhost:8000";
+    return new URL(".", location.href).href.replace(/\/+$/, "");
   }
+
+  // Sin caché: las respuestas cambian y un proxy no debe reutilizarlas.
+  const get = (url) => fetch(url, { cache: "no-store" });
 
   function cleanUser(raw) {
     // Acepta "ibaii", "@ibaii" o una URL pegada de Letterboxd.
@@ -332,7 +339,7 @@
 
   async function poll(api, jobId) {
     try {
-      const res = await fetch(`${api}/status/${jobId}`);
+      const res = await get(`${api}/status/${jobId}`);
       if (res.status === 404) {
         throw new Error("El servidor se reinició durante el escaneo. Vuelve a lanzarlo.");
       }
@@ -395,7 +402,7 @@
     el.user.value = user;
     store.set(KEY_USER, user);
     store.set(KEY_LIST, list);
-    store.set(KEY_API, api);
+    store.set(KEY_API, api === defaultApi() ? "" : api);
 
     // Pantalla limpia para el nuevo escaneo.
     state.results = [];
@@ -416,11 +423,9 @@
     el.reel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
 
     try {
-      const res = await fetch(`${api}/scan`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: user, list_type: list }),
-      });
+      // GET (no POST): así funciona también a través del proxy del dashboard.
+      const qs = new URLSearchParams({ username: user, list_type: list });
+      const res = await get(`${api}/scan?${qs}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.detail || `El servidor respondió ${res.status}.`);
@@ -525,7 +530,7 @@
   async function loadCines(retries = 8) {
     const api = (el.api.value.trim() || defaultApi()).replace(/\/+$/, "");
     try {
-      const res = await fetch(`${api}/cines`);
+      const res = await get(`${api}/cines`);
       if (res.status === 503 && retries > 0) {
         el.cinesMeta.textContent = "Preparando las sesiones de hoy…";
         setTimeout(() => loadCines(retries - 1), 5000);
@@ -791,14 +796,14 @@
     el.cinesRefresh.disabled = true;
     el.cinesRefresh.textContent = "Actualizando…";
     try {
-      const res = await fetch(`${api}/cines/refresh`, { method: "POST" });
+      const res = await get(`${api}/cines/refresh`);
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.detail || `El servidor respondió ${res.status}.`);
       // El refresco tarda ~1 min: se consulta hasta que cambie la hora de actualización.
       const antes = state.cines && state.cines.updated_at;
       for (let i = 0; i < 40; i++) {
         await new Promise((r) => setTimeout(r, 3000));
-        const r2 = await fetch(`${api}/cines`);
+        const r2 = await get(`${api}/cines`);
         if (r2.ok) {
           const d = await r2.json();
           if (d.updated_at !== antes && !d.refrescando) { state.cines = d; break; }
