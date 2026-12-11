@@ -95,7 +95,7 @@ async def get_slugs(client: httpx.AsyncClient, username: str, list_type: str) ->
 
 async def get_title_year(client: httpx.AsyncClient, slug: str) -> dict:
     """
-    Devuelve {"slug", "title", "year"} para una película a partir de su
+    Devuelve {"slug", "title", "year", "tmdb_id"} para una película a partir de su
     ficha en Letterboxd.
     """
     url = f"{BASE}/film/{slug}/"
@@ -114,4 +114,11 @@ async def get_title_year(client: httpx.AsyncClient, slug: str) -> dict:
         if m:
             year = int(m.group(1))
 
-    return {"slug": slug, "title": title, "year": year}
+    # ID de TMDB (Letterboxd lo expone en el <body>); permite emparejar con
+    # JustWatch sin depender de que el título coincida (traducciones).
+    tmdb_id = None
+    body = soup.find("body")
+    if body and body.get("data-tmdb-type") == "movie" and body.get("data-tmdb-id"):
+        tmdb_id = str(body["data-tmdb-id"])
+
+    return {"slug": slug, "title": title, "year": year, "tmdb_id": tmdb_id}

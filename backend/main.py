@@ -73,7 +73,7 @@ async def _run_scan(job_id: str, username: str, list_type: str):
                 job["current"] = info["title"]
                 logger.info("[%s] comprobando: %r (año=%s, slug=%s)", job_id, info["title"], info["year"], slug)
 
-                nf = await check_netflix_es(info["title"], info["year"])
+                nf = await check_netflix_es(info["title"], info["year"], info.get("tmdb_id"))
 
                 if nf.get("error"):
                     logger.warning("[%s] error comprobando %r: %s", job_id, info["title"], nf["error"])

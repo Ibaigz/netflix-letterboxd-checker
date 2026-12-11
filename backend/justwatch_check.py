@@ -69,7 +69,7 @@ def _search(title: str) -> list:
     )
 
 
-def _check_sync(title: str, year: int | None) -> dict:
+def _check_sync(title: str, year: int | None, tmdb_id: str | None = None) -> dict:
     try:
         results = _search(title)
     except Exception as e:  # noqa: BLE001 - queremos capturar cualquier fallo de red/API
@@ -78,12 +78,17 @@ def _check_sync(title: str, year: int | None) -> dict:
     best_match = None  # (similitud, entry, offer)
 
     for entry in results:
-        if year and entry.release_year and abs(entry.release_year - year) > 1:
-            continue
+        # Emparejado por ID de TMDB: exacto, no depende del idioma del título.
+        by_id = bool(tmdb_id) and str(entry.tmdb_id) == str(tmdb_id)
 
-        similarity = _title_similarity(title, entry.title or "")
-        if similarity < TITLE_SIMILARITY_THRESHOLD:
-            continue
+        if not by_id:
+            if year and entry.release_year and abs(entry.release_year - year) > 1:
+                continue
+            similarity = _title_similarity(title, entry.title or "")
+            if similarity < TITLE_SIMILARITY_THRESHOLD:
+                continue
+        else:
+            similarity = 2.0  # prioridad máxima
 
         has_netflix, offer = _has_netflix_offer(entry)
         if has_netflix and (best_match is None or similarity > best_match[0]):
@@ -101,10 +106,10 @@ def _check_sync(title: str, year: int | None) -> dict:
     }
 
 
-async def check_netflix_es(title: str, year: int | None) -> dict:
+async def check_netflix_es(title: str, year: int | None, tmdb_id: str | None = None) -> dict:
     # La librería usa httpx de forma síncrona; la delegamos a un hilo para
     # no bloquear el event loop de FastAPI.
-    return await asyncio.to_thread(_check_sync, title, year)
+    return await asyncio.to_thread(_check_sync, title, year, tmdb_id)
 
 
 def _debug_sync(title: str, year: int | None) -> dict:
