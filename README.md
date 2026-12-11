@@ -73,6 +73,14 @@ Netflix. Cada hora enlaza a la compra de entradas en la web del cine.
   id es el de la URL de Sensacine).
 - API: `GET /cines` y `POST /cines/refresh` (máximo una vez cada 30 min).
 
+## Movimiento
+
+`frontend/motion.js` añade el pulido visual como mejora progresiva (la app funciona igual sin él):
+título que se enfoca palabra a palabra, pósters y filas de cine que entran escalonados al hacer scroll,
+foco de luz que sigue al cursor sobre los pósters, transición entre pestañas y scroll suave (Lenis).
+Usa GSAP, ScrollTrigger, SplitText y Lenis, copiados en `frontend/vendor/` (sin CDN; licencias en
+`vendor/README.md`). Todo se desactiva si el sistema pide reducir el movimiento.
+
 ## Uso detrás de un proxy (dashboard)
 
 La app funciona bajo cualquier ruta (p. ej. `/p/8000/` del dashboard): las rutas
