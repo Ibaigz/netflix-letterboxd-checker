@@ -17,12 +17,8 @@
 <main class="page">
 
   <header class="hero">
-    <h1 class="hero-title">
-      <span>Tu watchlist,</span>
-      <span>esta noche</span>
-      <span>en casa o en cine.</span>
-    </h1>
-    <p class="hero-copy">
+    <h1 class="hero-title">Tu watchlist, esta noche en casa o en cine.</h1>
+    <p class="hero-copy" id="hero-copy">
       Dinos tu usuario de Letterboxd y miramos cuáles de tus películas están
       en Netflix España y cuáles tienen sesión hoy en los cines de Bilbao.
     </p>
@@ -31,7 +27,7 @@
   <form class="ticket" id="scan-form" autocomplete="off" novalidate>
     <div class="ticket-main">
       <div class="field">
-        <label for="username">Usuario de Letterboxd</label>
+        <label class="sr-only" for="username">Usuario de Letterboxd</label>
         <div class="input-prefix">
           <span aria-hidden="true">letterboxd.com/</span>
           <input type="text" id="username" name="username" inputmode="text"
@@ -41,7 +37,7 @@
       </div>
 
       <fieldset class="segmented">
-        <legend>Qué lista revisar</legend>
+        <legend class="sr-only">Qué lista revisar</legend>
         <label>
           <input type="radio" name="list_type" value="watchlist" checked />
           <span>Pendientes</span>
@@ -55,15 +51,16 @@
 
     <div class="ticket-stub">
       <button type="submit" class="btn" id="scan-btn">Buscar mi lista</button>
-      <details class="settings">
-        <summary>Ajustes</summary>
-        <label for="api-url">Dirección del backend</label>
-        <input type="text" id="api-url" spellcheck="false" />
-      </details>
     </div>
 
     <p class="form-error" id="form-error" role="alert" hidden></p>
   </form>
+
+  <details class="settings">
+    <summary>Ajustes</summary>
+    <label for="api-url">Dirección del backend</label>
+    <input type="text" id="api-url" spellcheck="false" />
+  </details>
 
   <section class="reel" id="reel" aria-labelledby="reel-title" hidden>
     <div class="reel-head">

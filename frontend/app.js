@@ -36,6 +36,7 @@
     mineLabel: $("mine-label"),
     version: $("version"),
     cinesRefresh: $("cines-refresh"),
+    heroCopy: $("hero-copy"),
     groupFilm: $("group-film"),
     groupCine: $("group-cine"),
   };
@@ -716,15 +717,14 @@
     const nMine = items.filter((i) => i.mine).length;
     const cap = dia.charAt(0).toUpperCase() + dia.slice(1);
     el.cinesMeta.textContent =
-      `${cap}. ${plural(items.length, "película", "películas")} con sesiones por venir` +
-      (hasList ? `, ${nMine} de tu lista` : "") +
-      (hora ? `. Actualizado a las ${hora}.` : ".");
+      `${plural(items.length, "película", "películas")} con sesiones por venir` +
+      (hasList ? `, ${nMine} de tu lista` : "");
 
-    const hint = [];
+    const hint = [`${cap}${hora ? `, actualizado a las ${hora}` : ""}.`];
     if (data.desactualizado) hint.push("Estas sesiones no son de hoy: se están actualizando.");
     if (data.errores && data.errores.length)
       hint.push(`No se pudo leer: ${data.errores.map((e) => e.cine).join(", ")}.`);
-    hint.push("Las horas sin etiqueta son en versión doblada. Pulsa una hora para comprar la entrada en la web del cine.");
+    hint.push("Sin etiqueta, la versión es doblada. Pulsa una hora para comprar la entrada.");
     el.cinesHint.textContent = hint.join(" ");
     el.cinesHint.hidden = false;
 
@@ -772,6 +772,7 @@
   state.group = store.get(KEY_GROUP) === "cine" ? "cine" : "film";
   el.api.value = store.get(KEY_API) || defaultApi();
   el.user.value = store.get(KEY_USER) || "";
+  el.heroCopy.hidden = !!el.user.value;
   const savedList = store.get(KEY_LIST);
   if (savedList) {
     const r = el.form.querySelector(`input[name="list_type"][value="${savedList}"]`);
