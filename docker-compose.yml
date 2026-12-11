@@ -1,6 +1,9 @@
 services:
-  backend:
-    build: ./backend
+  letterboxd-netflix:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: letterboxd-netflix
     ports:
       - "8000:8000"
     restart: unless-stopped

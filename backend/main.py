@@ -5,6 +5,7 @@ import uuid
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from justwatch_check import check_netflix_es, debug_check
@@ -145,3 +146,8 @@ async def debug_letterboxd_endpoint(slug: str):
     """
     async with httpx.AsyncClient() as client:
         return await get_title_year(client, slug)
+
+
+# Frontend servido por el propio backend (misma URL, sin CORS ni abrir el HTML a mano).
+# Se monta al final para que no tape las rutas de la API.
+app.mount("/", StaticFiles(directory="static", html=True), name="static")

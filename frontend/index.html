@@ -125,6 +125,7 @@
 const scanBtn = document.getElementById('scan-btn');
 const usernameInput = document.getElementById('username');
 const apiUrlInput = document.getElementById('api-url');
+if (location.protocol.startsWith('http')) apiUrlInput.value = location.origin;
 const progressWrap = document.getElementById('progress-wrap');
 const bar = document.getElementById('bar');
 const progressText = document.getElementById('progress-text');
