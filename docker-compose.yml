@@ -6,4 +6,9 @@ services:
     container_name: letterboxd-netflix
     ports:
       - "8000:8000"
+    environment:
+      - TZ=Europe/Madrid
+      - DATA_DIR=/app/data
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped

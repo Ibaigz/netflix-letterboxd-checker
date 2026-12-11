@@ -1,6 +1,9 @@
 import asyncio
 import logging
+import time
 import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
 
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -8,13 +11,54 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import cines
 from justwatch_check import check_netflix_es, debug_check
 from letterboxd import LetterboxdError, get_slugs, get_title_year
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("netflix-letterboxd-checker")
 
-app = FastAPI(title="Letterboxd -> Netflix España")
+REFRESH_HOUR = 6  # hora de Madrid a la que se refrescan las sesiones cada día
+MIN_MANUAL_REFRESH = 1800  # segundos entre refrescos manuales (cortesía con Sensacine)
+_cines_state = {"running": False, "last_try": 0.0, "last_error": None}
+
+
+async def _refresh_cines() -> None:
+    if _cines_state["running"]:
+        return
+    _cines_state["running"] = True
+    _cines_state["last_try"] = time.time()
+    try:
+        await cines.refresh()
+        _cines_state["last_error"] = None
+    except Exception as e:  # noqa: BLE001
+        logger.exception("Fallo refrescando cines")
+        _cines_state["last_error"] = str(e)
+    finally:
+        _cines_state["running"] = False
+
+
+async def _cines_loop() -> None:
+    """Refresca al arrancar si los datos no son de hoy y luego cada día a las 06:00."""
+    if cines.is_stale(cines.load()):
+        await _refresh_cines()
+    while True:
+        now = datetime.now(cines.TZ)
+        nxt = now.replace(hour=REFRESH_HOUR, minute=0, second=0, microsecond=0)
+        if nxt <= now:
+            nxt += timedelta(days=1)
+        await asyncio.sleep((nxt - now).total_seconds())
+        await _refresh_cines()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(_cines_loop())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="Letterboxd -> Netflix España", lifespan=lifespan)
 
 # CORS abierto: es una herramienta de uso personal/local, el frontend es un
 # HTML suelto que puede servirse desde cualquier origen (file://, un puerto
@@ -53,6 +97,7 @@ async def start_scan(req: ScanRequest):
         "done": 0,
         "current": None,
         "results": [],
+        "films": [],  # todas las películas comprobadas (para cruzar con cines)
         "errors": [],  # errores por película (JustWatch/Letterboxd), no cortan el escaneo
         "error": None,  # error que corta el escaneo entero
     }
@@ -73,6 +118,14 @@ async def _run_scan(job_id: str, username: str, list_type: str):
                 job["current"] = info["title"]
                 logger.info("[%s] comprobando: %r (año=%s, slug=%s)", job_id, info["title"], info["year"], slug)
 
+                job["films"].append(
+                    {
+                        "title": info["title"],
+                        "year": info["year"],
+                        "tmdb_id": info.get("tmdb_id"),
+                        "letterboxd_url": f"https://letterboxd.com/film/{slug}/",
+                    }
+                )
                 nf = await check_netflix_es(info["title"], info["year"], info.get("tmdb_id"))
 
                 if nf.get("error"):
@@ -84,6 +137,7 @@ async def _run_scan(job_id: str, username: str, list_type: str):
                         {
                             "title": info["title"],
                             "year": info["year"],
+                            "tmdb_id": info.get("tmdb_id"),
                             "letterboxd_url": f"https://letterboxd.com/film/{slug}/",
                             "netflix_url": nf["url"],
                             "poster": nf["poster"],
@@ -116,6 +170,26 @@ async def status(job_id: str):
     if not job:
         raise HTTPException(404, "job no encontrado")
     return job
+
+
+@app.get("/cines")
+async def get_cines():
+    data = cines.load()
+    if not data:
+        raise HTTPException(503, "Todavía no hay sesiones: la primera carga está en marcha, prueba en un minuto.")
+    return {**data, "refrescando": _cines_state["running"], "error": _cines_state["last_error"],
+            "desactualizado": cines.is_stale(data)}
+
+
+@app.post("/cines/refresh")
+async def refresh_cines():
+    if _cines_state["running"]:
+        return {"ok": True, "estado": "ya se está actualizando"}
+    espera = MIN_MANUAL_REFRESH - (time.time() - _cines_state["last_try"])
+    if espera > 0:
+        raise HTTPException(429, f"Se actualizó hace poco. Vuelve a intentarlo en {int(espera // 60) + 1} min.")
+    asyncio.create_task(_refresh_cines())
+    return {"ok": True, "estado": "actualizando"}
 
 
 @app.get("/health")

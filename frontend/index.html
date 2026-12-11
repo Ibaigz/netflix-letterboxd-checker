@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#0F2A2C" />
-<title>Tu watchlist en Netflix España</title>
+<title>Tu watchlist en Netflix y en cines</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F2A2C'/%3E%3Cpath d='M12 9l12 7-12 7z' fill='%23FFB21E'/%3E%3C/svg%3E" />
 <link rel="preload" href="fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="style.css" />
@@ -20,11 +20,11 @@
     <h1 class="hero-title">
       <span>Tu watchlist,</span>
       <span>esta noche</span>
-      <span>en Netflix.</span>
+      <span>en casa o en cine.</span>
     </h1>
     <p class="hero-copy">
       Dinos tu usuario de Letterboxd y miramos cuáles de tus películas están
-      ahora mismo incluidas en Netflix España.
+      en Netflix España y cuáles tienen sesión hoy en los cines de Bilbao.
     </p>
   </header>
 
@@ -54,7 +54,7 @@
     </div>
 
     <div class="ticket-stub">
-      <button type="submit" class="btn" id="scan-btn">Buscar en Netflix</button>
+      <button type="submit" class="btn" id="scan-btn">Buscar mi lista</button>
       <details class="settings">
         <summary>Ajustes</summary>
         <label for="api-url">Dirección del backend</label>
@@ -79,7 +79,16 @@
 
   <p class="notice" id="notice" role="status" hidden></p>
 
-  <section class="board" id="resultados" aria-labelledby="board-title" hidden>
+  <nav class="tabs" id="tabs" aria-label="Dónde ver tus películas">
+    <div role="tablist" class="tablist">
+      <button type="button" role="tab" id="tab-netflix" class="tab" aria-selected="false"
+              aria-controls="resultados" tabindex="-1">En Netflix</button>
+      <button type="button" role="tab" id="tab-cines" class="tab" aria-selected="true"
+              aria-controls="cines-board">En cines hoy</button>
+    </div>
+  </nav>
+
+  <section class="board" id="resultados" role="tabpanel" aria-labelledby="tab-netflix" aria-labelledby="board-title" hidden>
     <div class="board-bar">
       <div>
         <h2 id="board-title">En Netflix España</h2>
@@ -103,6 +112,34 @@
     <p class="empty" id="empty" hidden></p>
   </section>
 
+  <section class="board" id="cines-board" role="tabpanel" aria-labelledby="tab-cines">
+    <div class="board-bar">
+      <div>
+        <h2>En cines hoy</h2>
+        <p class="board-meta" id="cines-meta">Cargando sesiones…</p>
+      </div>
+      <div class="tools">
+        <label class="check" id="mine-label">
+          <input type="checkbox" id="only-mine" />
+          <span>Solo mi lista</span>
+        </label>
+        <label class="sr-only" for="version">Versión</label>
+        <select id="version">
+          <option value="all">Todas las versiones</option>
+          <option value="dob">Solo dobladas</option>
+          <option value="vo">Solo V.O.</option>
+        </select>
+        <button type="button" class="btn btn-ghost" id="cines-refresh">Actualizar</button>
+      </div>
+    </div>
+
+    <div class="chips" id="cine-chips" role="group" aria-label="Cines"></div>
+    <p class="hint" id="cines-hint" hidden></p>
+
+    <ul class="shows" id="shows"></ul>
+    <p class="empty" id="cines-empty" hidden></p>
+  </section>
+
   <details class="problems" id="problems" hidden>
     <summary id="problems-summary"></summary>
     <ul id="problems-list"></ul>
@@ -111,7 +148,8 @@
   <footer class="foot">
     <p>
       Las listas se leen de las páginas públicas de Letterboxd y la
-      disponibilidad viene de JustWatch. Solo cuenta lo incluido en la
+      disponibilidad viene de JustWatch. Las sesiones de cine vienen de las
+      fichas de cada cine en Sensacine y solo cubren el día de hoy. Solo cuenta lo incluido en la
       suscripción: alquilar o comprar no aparece aquí. Si una lista es
       privada, no se puede leer.
     </p>

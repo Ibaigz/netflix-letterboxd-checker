@@ -1,4 +1,4 @@
-# Letterboxd → Netflix España
+# Letterboxd → Netflix España y cines de Bilbao
 
 Comprueba qué películas de tu watchlist (o de tus vistas) en Letterboxd están
 disponibles ahora mismo en Netflix España.
@@ -34,6 +34,28 @@ uvicorn main:app --reload
 
 La web recuerda tu usuario y guarda el último resultado de cada lista en el
 navegador (`localStorage`), para no repetir un escaneo de varios minutos.
+
+## Sesiones de cine (pestaña «En cines hoy»)
+
+Muestra las sesiones **de hoy** de los cines de Bilbao y alrededores
+(Golem Alhóndiga, Multicines 7, Cinesa Max Ocio, Yelmo Megapark, Yelmo Artea
+y Odeon Multicines Ballonti) y las cruza con tu lista de Letterboxd y con
+Netflix. Cada hora enlaza a la compra de entradas en la web del cine.
+
+- Las sesiones se leen de la ficha pública de cada cine en Sensacine
+  (`/cines/cine/<id>/`), **una vez al día a las 06:00 (Madrid)** y al arrancar
+  si los datos no son de hoy. Una petición por cine, con pausa y un
+  User-Agent identificable. Se guardan en `data/cines.json` (volumen de Docker).
+- Solo se piden las rutas que el `robots.txt` de Sensacine permite. El sitio
+  carga los demás días desde rutas que ese archivo prohíbe (`/_/`, `/ws/`), y
+  no se usan, así que **solo hay sesiones del día actual**. Para ver días
+  futuros habría que leer las webs oficiales de cada cine.
+- Sensacine no da el ID de TMDB: se busca el título en JustWatch (que sí lo
+  devuelve) y se guarda en caché en `data/tmdb_map.json`. Alguna película
+  recién anunciada puede quedar sin emparejar.
+- Para añadir o quitar cines, edita la lista `CINES` de `backend/cines.py` (el
+  id es el de la URL de Sensacine).
+- API: `GET /cines` y `POST /cines/refresh` (máximo una vez cada 30 min).
 
 ## Limitaciones que debes conocer (importante)
 
@@ -71,7 +93,8 @@ navegador (`localStorage`), para no repetir un escaneo de varios minutos.
 
 ```
 backend/
-  main.py             # endpoints FastAPI (/scan, /status/{job_id})
+  main.py             # endpoints FastAPI (/scan, /status/{job_id}, /cines)
+  cines.py             # sesiones de cine (Sensacine) y emparejado con TMDB
   letterboxd.py        # scraping de Letterboxd
   justwatch_check.py    # consulta a JustWatch
   requirements.txt
