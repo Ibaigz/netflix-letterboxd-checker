@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import cines
-from justwatch_check import check_netflix_es, debug_check
+from justwatch_check import check_providers_es, debug_check
 from letterboxd import LetterboxdError, get_slugs, get_title_year
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -126,7 +126,7 @@ async def _run_scan(job_id: str, username: str, list_type: str):
                         "letterboxd_url": f"https://letterboxd.com/film/{slug}/",
                     }
                 )
-                nf = await check_netflix_es(info["title"], info["year"], info.get("tmdb_id"))
+                nf = await check_providers_es(info["title"], info["year"], info.get("tmdb_id"))
 
                 if nf.get("error"):
                     logger.warning("[%s] error comprobando %r: %s", job_id, info["title"], nf["error"])
@@ -139,7 +139,7 @@ async def _run_scan(job_id: str, username: str, list_type: str):
                             "year": info["year"],
                             "tmdb_id": info.get("tmdb_id"),
                             "letterboxd_url": f"https://letterboxd.com/film/{slug}/",
-                            "netflix_url": nf["url"],
+                            "providers": nf["providers"],
                             "poster": nf["poster"],
                         }
                     )
@@ -150,7 +150,7 @@ async def _run_scan(job_id: str, username: str, list_type: str):
         job["status"] = "done"
         job["current"] = None
         logger.info(
-            "[%s] terminado: %d/%d comprobadas, %d en Netflix ES, %d errores",
+            "[%s] terminado: %d/%d comprobadas, %d en streaming (Netflix/Prime), %d errores",
             job_id, job["done"], job["total"], len(job["results"]), len(job["errors"]),
         )
 

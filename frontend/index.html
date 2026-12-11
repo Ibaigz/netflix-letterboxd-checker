@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#0F2A2C" />
-<title>Tu watchlist en Netflix y en cines</title>
+<title>Tu watchlist en streaming y en cines</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F2A2C'/%3E%3Cpath d='M12 9l12 7-12 7z' fill='%23FFB21E'/%3E%3C/svg%3E" />
 <link rel="preload" href="fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="style.css" />
@@ -20,7 +20,7 @@
     <h1 class="hero-title">Tu watchlist, esta noche en casa o en cine.</h1>
     <p class="hero-copy" id="hero-copy">
       Dinos tu usuario de Letterboxd y miramos cuáles de tus películas están
-      en Netflix España y cuáles tienen sesión hoy en los cines de Bilbao.
+      en Netflix o Prime Video España y cuáles tienen sesión hoy en los cines de Bilbao.
     </p>
   </header>
 
@@ -79,7 +79,7 @@
   <nav class="tabs" id="tabs" aria-label="Dónde ver tus películas">
     <div role="tablist" class="tablist">
       <button type="button" role="tab" id="tab-netflix" class="tab" aria-selected="false"
-              aria-controls="resultados" tabindex="-1">En Netflix</button>
+              aria-controls="resultados" tabindex="-1">En streaming</button>
       <button type="button" role="tab" id="tab-cines" class="tab" aria-selected="true"
               aria-controls="cines-board">En cines hoy</button>
     </div>
@@ -88,7 +88,7 @@
   <section class="board" id="resultados" role="tabpanel" aria-labelledby="tab-netflix" aria-labelledby="board-title" hidden>
     <div class="board-bar">
       <div>
-        <h2 id="board-title" class="sr-only">En Netflix España</h2>
+        <h2 id="board-title" class="sr-only">En streaming</h2>
         <p class="board-meta" id="board-meta"></p>
       </div>
       <div class="tools">
@@ -104,6 +104,8 @@
         <button type="button" class="btn btn-ghost" id="copy-btn">Copiar lista</button>
       </div>
     </div>
+
+    <div class="chips" id="prov-chips" role="group" aria-label="Servicios de streaming"></div>
 
     <ul class="posters" id="posters"></ul>
     <p class="empty" id="empty" hidden></p>
@@ -149,7 +151,8 @@
       Las listas se leen de las páginas públicas de Letterboxd y la
       disponibilidad viene de JustWatch. Las sesiones de cine vienen de las
       fichas de cada cine en Sensacine y solo cubren el día de hoy. Solo cuenta lo incluido en la
-      suscripción: alquilar o comprar no aparece aquí. Si una lista es
+      suscripción de Netflix o Prime Video: alquilar, comprar o los canales de
+      pago de Amazon no aparecen aquí. Si una lista es
       privada, no se puede leer.
     </p>
   </footer>

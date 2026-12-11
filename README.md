@@ -1,7 +1,8 @@
-# Letterboxd → Netflix España y cines de Bilbao
+# Letterboxd → Netflix, Prime Video y cines de Bilbao
 
 Comprueba qué películas de tu watchlist (o de tus vistas) en Letterboxd están
-disponibles ahora mismo en Netflix España.
+disponibles ahora mismo en Netflix y Prime Video España, y cuáles tienen sesión
+hoy en los cines de Bilbao.
 
 ## Cómo funciona
 
@@ -34,6 +35,21 @@ uvicorn main:app --reload
 
 La web recuerda tu usuario y guarda el último resultado de cada lista en el
 navegador (`localStorage`), para no repetir un escaneo de varios minutos.
+
+## Servicios de streaming
+
+Se comprueban Netflix y Prime Video con las ofertas de JustWatch para España.
+Solo cuenta lo **incluido en la suscripción** (`FLATRATE`/`ADS`):
+
+- **Netflix:** `nfx` y `nfa` (plan Estándar con anuncios).
+- **Prime Video:** `prv` y `pva` (con anuncios). No cuentan `amz` (Amazon Video,
+  la tienda de alquiler y compra) ni los *Amazon Channels* (HBO Max, Apple TV,
+  SkyShowtime vendidos a través de Amazon), que son suscripciones aparte.
+- Para añadir otro servicio, basta una entrada más en `PROVIDERS` de
+  `backend/justwatch_check.py` y su etiqueta en `PROVIDERS` de `frontend/app.js`.
+- Si Letterboxd da el ID de TMDB y JustWatch tiene esa ficha, se usa solo esa:
+  aunque no esté en estos servicios, la respuesta es «no está» (así no se
+  confunde con otra película de título parecido). Sin ID se usa título + año.
 
 ## Sesiones de cine (pestaña «En cines hoy»)
 

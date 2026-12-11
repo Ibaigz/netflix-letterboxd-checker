@@ -37,9 +37,18 @@
     version: $("version"),
     cinesRefresh: $("cines-refresh"),
     heroCopy: $("hero-copy"),
+    provChips: $("prov-chips"),
     groupFilm: $("group-film"),
     groupCine: $("group-cine"),
   };
+
+  const PROVIDERS = { netflix: "Netflix", prime: "Prime Video" };
+
+  // Los resultados guardados antes de añadir Prime solo traían netflix_url.
+  function normFilm(f) {
+    const providers = f.providers || (f.netflix_url ? { netflix: f.netflix_url } : {});
+    return { ...f, providers };
+  }
 
   const KEY_USER = "lbx.user";
   const KEY_LIST = "lbx.list";
@@ -59,6 +68,7 @@
     tab: "cines",
     cines: null,          // respuesta de /cines
     cineOff: new Set(),   // cines desactivados en los filtros
+    provOff: new Set(),   // servicios de streaming desactivados en los filtros
     group: "film",        // "film" (por película) o "cine" (por cine)
   };
 
@@ -114,13 +124,17 @@
     const li = document.createElement("li");
     li.className = "poster is-new";
 
+    const provs = Object.entries(film.providers || {}).filter(([, url]) => url);
+    const mainUrl = provs.length ? provs[0][1] : film.letterboxd_url;
+    const names = provs.map(([k]) => PROVIDERS[k] || k).join(" y ");
+
     const art = document.createElement("a");
     art.className = "poster-art";
-    art.href = film.netflix_url || film.letterboxd_url;
+    art.href = mainUrl;
     art.target = "_blank";
     art.rel = "noopener noreferrer";
-    art.setAttribute("aria-label", `${film.title}: ver en Netflix`);
-    art.tabIndex = -1; // el enlace de texto de abajo es el que recibe el foco
+    art.setAttribute("aria-label", `${film.title}: ver en ${names || "Letterboxd"}`);
+    art.tabIndex = -1; // los enlaces de texto de abajo son los que reciben el foco
 
     const src = posterSrc(film.poster);
     const fallback = () => {
@@ -154,12 +168,14 @@
 
     const links = document.createElement("div");
     links.className = "poster-links";
-    if (film.netflix_url) {
+    for (const [key, url] of provs) {
       const n = document.createElement("a");
-      n.href = film.netflix_url;
+      n.href = url;
       n.target = "_blank";
       n.rel = "noopener noreferrer";
-      n.textContent = "Ver en Netflix";
+      n.className = "prov prov-" + key;
+      n.textContent = PROVIDERS[key] || key;
+      n.setAttribute("aria-label", `${film.title} en ${PROVIDERS[key] || key}`);
       links.append(n);
     }
     const l = document.createElement("a");
@@ -175,7 +191,9 @@
 
   function sortedFiltered() {
     const q = el.filter.value.trim().toLowerCase();
-    let list = state.results.filter((f) => !q || f.title.toLowerCase().includes(q));
+    let list = state.results.filter((f) =>
+      (!q || f.title.toLowerCase().includes(q)) &&
+      Object.keys(f.providers || {}).some((k) => !state.provOff.has(k)));
     switch (el.sort.value) {
       case "title":
         list = [...list].sort((a, b) => a.title.localeCompare(b.title, "es", { sensitivity: "base" }));
@@ -188,6 +206,28 @@
         break;
     }
     return list;
+  }
+
+  function renderProvChips() {
+    const counts = Object.fromEntries(Object.keys(PROVIDERS).map((k) => [k, 0]));
+    for (const f of state.results) for (const k of Object.keys(f.providers || {})) if (k in counts) counts[k]++;
+    if (!el.provChips.children.length) {
+      el.provChips.replaceChildren(
+        ...Object.entries(PROVIDERS).map(([key, label]) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip";
+          b.dataset.key = key;
+          b.append(Object.assign(document.createElement("span"), { textContent: label }),
+                   Object.assign(document.createElement("span"), { className: "chip-n" }));
+          return b;
+        })
+      );
+    }
+    el.provChips.querySelectorAll(".chip").forEach((b) => {
+      b.setAttribute("aria-pressed", String(!state.provOff.has(b.dataset.key)));
+      b.querySelector(".chip-n").textContent = counts[b.dataset.key];
+    });
   }
 
   function render() {
@@ -212,23 +252,24 @@
       }
     }
 
+    renderProvChips();
     const found = state.results.length;
     el.board.hidden = state.tab !== "netflix" || !(state.scanning || found > 0 || state.done > 0);
     el.copy.disabled = found === 0;
 
     const parts = [];
-    parts.push(`${plural(found, "película", "películas")} de ${state.total || state.done || 0}`);
-    if (el.filter.value.trim() && list.length !== found) parts.push(`${list.length} con el filtro`);
+    parts.push(`${plural(found, "película", "películas")} en streaming de ${state.total || state.done || 0}`);
+    if (list.length !== found) parts.push(`${list.length} con los filtros`);
     el.meta.textContent = parts.join(", ");
 
     if (list.length === 0) {
       el.empty.hidden = false;
       if (found > 0) {
-        el.empty.textContent = "Ninguna película coincide con ese filtro.";
+        el.empty.textContent = "Ninguna película coincide con esos filtros.";
       } else if (state.scanning) {
-        el.empty.textContent = "Todavía no ha salido ninguna. Las que estén en Netflix irán apareciendo aquí.";
+        el.empty.textContent = "Todavía no ha salido ninguna. Las que estén en Netflix o Prime Video irán apareciendo aquí.";
       } else {
-        el.empty.textContent = "Ninguna película de esta lista está ahora en Netflix España. Prueba otra lista o vuelve a mirar en unos días.";
+        el.empty.textContent = "Ninguna película de esta lista está ahora en Netflix ni en Prime Video España. Prueba otra lista o vuelve a mirar en unos días.";
       }
     } else {
       el.empty.hidden = true;
@@ -300,7 +341,7 @@
 
       state.total = job.total;
       state.done = job.done;
-      state.results = job.results;
+      state.results = job.results.map(normFilm);
       state.films = job.films || [];
       const finished = job.status === "done";
       setProgress(job.done, job.total, job.current, finished);
@@ -408,7 +449,7 @@
     if (!raw) return;
     try {
       const saved = JSON.parse(raw);
-      state.results = saved.results || [];
+      state.results = (saved.results || []).map(normFilm);
       state.films = saved.films || [];
       state.total = saved.total || 0;
       state.done = saved.total || 0;
@@ -472,8 +513,13 @@
   function mineIds() {
     return new Set(state.films.map((f) => f.tmdb_id).filter(Boolean));
   }
-  function netflixIds() {
-    return new Set(state.results.map((f) => f.tmdb_id).filter(Boolean));
+  function streamingByTmdb() {
+    const m = new Map();
+    for (const f of state.results) {
+      if (!f.tmdb_id) continue;
+      m.set(f.tmdb_id, Object.keys(f.providers || {}).map((k) => PROVIDERS[k] || k));
+    }
+    return m;
   }
 
   async function loadCines(retries = 8) {
@@ -547,7 +593,9 @@
       wrap.append(txt("span", "tag tag-mine",
         state.scanned && state.scanned.list === "watched" ? "Ya la has visto" : "En tu watchlist"));
     }
-    if (opts.netflix) wrap.append(txt("span", "tag tag-netflix", "También en Netflix"));
+    if (opts.streaming && opts.streaming.length) {
+      wrap.append(txt("span", "tag tag-netflix", "También en " + opts.streaming.join(" y ")));
+    }
     return wrap;
   }
 
@@ -692,7 +740,7 @@
 
     const cinesById = new Map(data.cines.map((c) => [c.id, c]));
     const mine = mineIds();
-    const nf = netflixIds();
+    const streaming = streamingByTmdb();
     const ver = el.version.value;
     const now = Date.now();
 
@@ -705,7 +753,7 @@
       if (!sesiones.length) continue;
       const isMine = !!p.tmdb_id && mine.has(p.tmdb_id);
       if (el.onlyMine.checked && !isMine) continue;
-      items.push({ p: { ...p, sesiones }, mine: isMine, netflix: !!p.tmdb_id && nf.has(p.tmdb_id) });
+      items.push({ p: { ...p, sesiones }, mine: isMine, streaming: (p.tmdb_id && streaming.get(p.tmdb_id)) || [] });
     }
     items.sort((a, b) => (b.mine - a.mine) || a.p.title.localeCompare(b.p.title, "es", { sensitivity: "base" }));
 
@@ -815,6 +863,13 @@
   const setGroup = (g) => { state.group = g; store.set(KEY_GROUP, g); renderCines(); };
   el.groupFilm.addEventListener("click", () => setGroup("film"));
   el.groupCine.addEventListener("click", () => setGroup("cine"));
+  el.provChips.addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    const k = b.dataset.key;
+    if (state.provOff.has(k)) state.provOff.delete(k); else state.provOff.add(k);
+    render();
+  });
   el.onlyMine.addEventListener("change", renderCines);
   el.version.addEventListener("change", renderCines);
   el.cinesRefresh.addEventListener("click", refreshCines);
