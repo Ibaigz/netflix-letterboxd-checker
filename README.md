@@ -1,4 +1,4 @@
-# Letterboxd → Netflix España 🚧 WIP 🚧
+# Letterboxd → Netflix España
 
 Comprueba qué películas de tu watchlist (o de tus vistas) en Letterboxd están
 disponibles ahora mismo en Netflix España.
@@ -16,21 +16,24 @@ disponibles ahora mismo en Netflix España.
 ## Arrancar
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
-Esto levanta el backend en `http://localhost:8000`. Luego abre
-`frontend/index.html` directamente en el navegador (doble clic, o
-`open frontend/index.html`). No necesita servirse desde ningún sitio en
-concreto porque llama al backend por HTTP con CORS abierto.
+Abre **http://localhost:8000**: el propio backend sirve la web, así que no
+hace falta abrir ningún HTML a mano. Desde otro dispositivo de la red,
+usa la IP de la máquina en vez de `localhost`.
 
-Si prefieres correrlo sin Docker:
+Sin Docker:
 
 ```bash
 cd backend
 pip install -r requirements.txt
+mkdir -p static && cp -r ../frontend/* static/
 uvicorn main:app --reload
 ```
+
+La web recuerda tu usuario y guarda el último resultado de cada lista en el
+navegador (`localStorage`), para no repetir un escaneo de varios minutos.
 
 ## Limitaciones que debes conocer (importante)
 
@@ -43,10 +46,7 @@ uvicorn main:app --reload
   `span.releasedate a` para título/año) están sacados del código fuente de
   [lettarrboxd](https://github.com/ryanpag3/lettarrboxd), un proyecto activo
   que sigue funcionando hoy contra letterboxd.com, no de una suposición mía.
-  Aun así **no he podido ejecutar esto en vivo** contra letterboxd.com desde
-  donde lo escribí (sin salida de red a ese dominio) — solo he verificado la
-  lógica con HTML simulado que replica esa estructura. Si vuelve a fallar,
-  dime el error exacto o pásame el HTML de una página tuya y lo ajusto.
+  Probado en vivo contra letterboxd.com con una watchlist de 180 películas.
 - Si Letterboxd empieza a devolver una página de verificación (Cloudflare)
   en vez del contenido normal, la petición con `httpx` sin más no la va a
   superar — hay forks de `lettarrboxd` que añaden FlareSolverr para ese caso
@@ -56,9 +56,10 @@ uvicorn main:app --reload
   (`simple-justwatch-python-api`) accede a su GraphQL interno mediante
   ingeniería inversa; puede dejar de funcionar si JustWatch cambia su
   esquema. Es de uso no comercial, como el propio proyecto indica.
-- **El matching es por título + año con tolerancia de ±1 año**, no por ID
-  único. Con títulos muy genéricos o remakes puede haber algún falso
-  positivo o negativo ocasional.
+- **El emparejado usa el ID de TMDB** que Letterboxd expone en cada ficha y
+  que JustWatch devuelve en cada resultado, así que los títulos traducidos
+  ("Cocaine Bear" / "Oso vicioso") no fallan. Si una ficha no trae ID, se
+  usa título + año (±1) como respaldo.
 - Solo cuenta como "disponible" lo que está incluido en la suscripción
   (`FLATRATE`/`ADS`); si una película solo se puede alquilar o comprar en
   Netflix, no se marca como disponible.
@@ -76,6 +77,7 @@ backend/
   requirements.txt
   Dockerfile
 frontend/
-  index.html          # UI standalone
+  index.html, style.css, app.js
+  fonts/              # Bricolage Grotesque (SIL OFL), autoalojada
 docker-compose.yml
 ```
