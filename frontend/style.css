@@ -705,3 +705,10 @@ span.time .time-p { color: var(--niebla); }
 .poster-links a.prov { color: var(--lampara); }
 .poster-links a.prov-prime { color: #7fd3ff; }
 .poster-links a.prov-prime:hover { color: #b3e5ff; }
+
+.motion-note { font-size: 0.85rem; color: var(--niebla); margin: 0 0 12px; }
+.motion-note button {
+  font: inherit; color: var(--lampara); background: none; border: 0; padding: 0;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.motion-note button:hover { color: var(--lampara-fuerte); }

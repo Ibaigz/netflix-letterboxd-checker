@@ -61,6 +61,16 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Letterboxd -> Netflix España", lifespan=lifespan)
 
+
+@app.middleware("http")
+async def sin_cache_obsoleta(request, call_next):
+    """El navegador revalida siempre los archivos del front (ETag): así un
+    despliegue nuevo llega sin tener que vaciar la caché a mano."""
+    resp = await call_next(request)
+    if request.method == "GET" and "cache-control" not in resp.headers:
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
 # CORS abierto: es una herramienta de uso personal/local, el frontend es un
 # HTML suelto que puede servirse desde cualquier origen (file://, un puerto
 # distinto, etc.)

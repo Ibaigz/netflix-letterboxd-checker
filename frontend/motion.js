@@ -3,11 +3,42 @@
    Todo se desactiva si el sistema pide «reducir movimiento». */
 (() => {
   "use strict";
-  if (!window.gsap || !window.ScrollTrigger) return;
+
+  /* Preferencia del usuario: "on" fuerza las animaciones aunque el sistema pida
+     reducir movimiento, "off" las apaga. Sin valor, se sigue al sistema. */
+  const KEY = "lbx.motion";
+  let pref = null;
+  try { pref = localStorage.getItem(KEY); } catch (_) { /* sin almacenamiento */ }
+  const systemReduces = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const note = document.getElementById("motion-note");
+  function say(text, label, next) {
+    if (!note) return;
+    note.textContent = text + " ";
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.onclick = () => {
+      try { next ? localStorage.setItem(KEY, next) : localStorage.removeItem(KEY); } catch (_) {}
+      location.reload();
+    };
+    note.append(b);
+    note.hidden = false;
+  }
+
+  if (!window.gsap || !window.ScrollTrigger) {
+    say("Las animaciones no se pudieron cargar.", "Reintentar", pref);
+    return;
+  }
   gsap.registerPlugin(ScrollTrigger, window.SplitText);
 
+  const enabled = pref === "on" || (pref !== "off" && !systemReduces);
+  if (pref === "off") say("Animaciones desactivadas.", "Activar", "on");
+  else if (pref === "on" && systemReduces) say("Animaciones activadas (tu sistema pide reducir el movimiento).", "Desactivar", "off");
+  else if (systemReduces) say("Tu sistema pide reducir el movimiento, así que no hay animaciones.", "Activarlas igualmente", "on");
+  else say("Animaciones activadas.", "Desactivar", "off");
+
   const mm = gsap.matchMedia();
-  mm.add("(prefers-reduced-motion: no-preference)", () => {
+  mm.add(enabled ? "all" : "not all", () => {
     document.documentElement.classList.add("has-motion");
 
     /* ---- Scroll suave (Lenis) sincronizado con ScrollTrigger ---- */
