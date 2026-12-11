@@ -91,7 +91,7 @@
   <section class="board" id="resultados" role="tabpanel" aria-labelledby="tab-netflix" aria-labelledby="board-title" hidden>
     <div class="board-bar">
       <div>
-        <h2 id="board-title">En Netflix España</h2>
+        <h2 id="board-title" class="sr-only">En Netflix España</h2>
         <p class="board-meta" id="board-meta"></p>
       </div>
       <div class="tools">
@@ -113,12 +113,14 @@
   </section>
 
   <section class="board" id="cines-board" role="tabpanel" aria-labelledby="tab-cines">
+    <h2 class="sr-only">En cines hoy</h2>
     <div class="board-bar">
-      <div>
-        <h2>En cines hoy</h2>
-        <p class="board-meta" id="cines-meta">Cargando sesiones…</p>
-      </div>
+      <p class="board-meta lead-meta" id="cines-meta">Cargando sesiones…</p>
       <div class="tools">
+        <div class="seg" role="group" aria-label="Agrupar sesiones por">
+          <button type="button" id="group-film" aria-pressed="true">Por película</button>
+          <button type="button" id="group-cine" aria-pressed="false">Por cine</button>
+        </div>
         <label class="check" id="mine-label">
           <input type="checkbox" id="only-mine" />
           <span>Solo mi lista</span>
@@ -136,7 +138,7 @@
     <div class="chips" id="cine-chips" role="group" aria-label="Cines"></div>
     <p class="hint" id="cines-hint" hidden></p>
 
-    <ul class="shows" id="shows"></ul>
+    <div class="lineup" id="shows"></div>
     <p class="empty" id="cines-empty" hidden></p>
   </section>
 

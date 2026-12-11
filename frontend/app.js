@@ -36,11 +36,14 @@
     mineLabel: $("mine-label"),
     version: $("version"),
     cinesRefresh: $("cines-refresh"),
+    groupFilm: $("group-film"),
+    groupCine: $("group-cine"),
   };
 
   const KEY_USER = "lbx.user";
   const KEY_LIST = "lbx.list";
   const KEY_API = "lbx.api";
+  const KEY_GROUP = "lbx.group";
   const lastKey = (user, list) => `lbx.last.${user.toLowerCase()}.${list}`;
 
   const state = {
@@ -55,6 +58,7 @@
     tab: "cines",
     cines: null,          // respuesta de /cines
     cineOff: new Set(),   // cines desactivados en los filtros
+    group: "film",        // "film" (por película) o "cine" (por cine)
   };
 
   /* ---------- utilidades ---------- */
@@ -510,91 +514,163 @@
     );
   }
 
-  function buildShow(p, cinesById, opts) {
-    const li = document.createElement("li");
-    li.className = "show";
+  /* --- piezas reutilizables --- */
 
-    const art = document.createElement("div");
-    art.className = "show-art";
+  const txt = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  function posterEl(p, cls) {
+    const art = txt("div", cls);
+    const fallback = () => art.replaceChildren(txt("span", null, p.title));
     if (p.poster) {
       const img = document.createElement("img");
       img.src = p.poster;
       img.alt = "";
       img.loading = "lazy";
       img.decoding = "async";
-      img.addEventListener("error", () => {
-        art.replaceChildren(Object.assign(document.createElement("span"), { textContent: p.title }));
-      }, { once: true });
+      img.addEventListener("error", fallback, { once: true });
       art.append(img);
     } else {
-      art.append(Object.assign(document.createElement("span"), { textContent: p.title }));
+      fallback();
     }
+    return art;
+  }
 
-    const body = document.createElement("div");
-    body.className = "show-body";
-
-    const h = document.createElement("h3");
-    h.className = "show-title";
-    h.textContent = p.title;
-    body.append(h);
-
-    const tags = document.createElement("div");
-    tags.className = "tags";
+  function tagsEl(opts) {
+    const wrap = txt("div", "tags");
     if (opts.mine) {
-      const t = document.createElement("span");
-      t.className = "tag tag-mine";
-      t.textContent = state.scanned && state.scanned.list === "watched" ? "Ya la has visto" : "En tu watchlist";
-      tags.append(t);
+      wrap.append(txt("span", "tag tag-mine",
+        state.scanned && state.scanned.list === "watched" ? "Ya la has visto" : "En tu watchlist"));
     }
-    if (opts.netflix) {
-      const t = document.createElement("span");
-      t.className = "tag tag-netflix";
-      t.textContent = "También en Netflix";
-      tags.append(t);
-    }
-    if (tags.children.length) body.append(tags);
+    if (opts.netflix) wrap.append(txt("span", "tag tag-netflix", "También en Netflix"));
+    return wrap;
+  }
 
-    const byCine = new Map();
-    for (const s of p.sesiones) {
-      if (!byCine.has(s.cine_id)) byCine.set(s.cine_id, []);
-      byCine.get(s.cine_id).push(s);
-    }
-    const list = document.createElement("ul");
-    list.className = "show-cines";
-    for (const [cid, sess] of byCine) {
-      const row = document.createElement("li");
-      const name = document.createElement("span");
-      name.className = "cine-name";
-      name.textContent = (cinesById.get(cid) || { name: cid }).name;
-      const times = document.createElement("span");
-      times.className = "times";
-      for (const s of sess) {
-        const hora = hhmm.format(new Date(s.time));
-        const node = document.createElement(s.url ? "a" : "span");
-        node.className = "time" + (s.version === "vo" ? " vo" : "");
-        if (s.url) {
-          node.href = s.url;
-          node.target = "_blank";
-          node.rel = "noopener noreferrer";
-        }
-        const aria = `${hora}${s.version === "vo" ? ", versión original" : ", doblada"}` +
-          `${s.url ? ", comprar entrada" : ""}`;
-        node.setAttribute("aria-label", `${name.textContent}: ${aria}`);
-        node.textContent = hora;
-        if (s.version === "vo") {
-          const v = document.createElement("small");
-          v.textContent = "V.O.";
-          node.append(v);
-        }
-        times.append(node);
+  function timesEl(sessions, cineName) {
+    const times = txt("div", "times");
+    for (const s of sessions) {
+      const hora = hhmm.format(new Date(s.time));
+      const vo = s.version === "vo";
+      const lux = s.experiences.includes("LuxurySeats");
+      const node = document.createElement(s.url ? "a" : "span");
+      node.className = "time" + (vo ? " vo" : "") + (lux ? " lux" : "");
+      if (s.url) {
+        node.href = s.url;
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
       }
-      row.append(name, times);
-      list.append(row);
+      node.setAttribute("aria-label",
+        `${cineName}: ${hora}${vo ? ", versión original" : ", doblada"}` +
+        `${lux ? ", butacas premium" : ""}${s.url ? ", comprar entrada" : ""}`);
+      node.append(txt("span", "time-h", hora));
+      if (vo) node.append(txt("small", "time-v", "V.O."));
+      if (lux) node.append(txt("small", "time-p", "Premium"));
+      times.append(node);
     }
-    body.append(list);
+    return times;
+  }
 
-    li.append(art, body);
+  function groupByCine(sessions) {
+    const m = new Map();
+    for (const s of sessions) {
+      if (!m.has(s.cine_id)) m.set(s.cine_id, []);
+      m.get(s.cine_id).push(s);
+    }
+    return m;
+  }
+
+  /* --- vista por película --- */
+
+  function filmRow(item, cinesById) {
+    const { p } = item;
+    const li = txt("li", "film-row");
+    li.append(posterEl(p, "film-poster"));
+
+    const main = txt("div", "film-main");
+    main.append(txt("h4", "film-title", p.title));
+    const tags = tagsEl(item);
+    if (tags.children.length) main.append(tags);
+
+    const table = txt("div", "sessions");
+    for (const [cid, sess] of groupByCine(p.sesiones)) {
+      const cine = cinesById.get(cid) || { name: cid, city: "" };
+      const row = txt("div", "srow");
+      const who = txt("div", "scine");
+      who.append(txt("span", "scine-name", cine.name));
+      if (cine.city) who.append(txt("span", "scine-city", cine.city));
+      row.append(who, timesEl(sess, cine.name));
+      table.append(row);
+    }
+    main.append(table);
+    li.append(main);
     return li;
+  }
+
+  function groupBlock(title, count, children, cls) {
+    const sec = txt("section", "group" + (cls ? " " + cls : ""));
+    if (title) {
+      const h = txt("h3", "group-title", title);
+      h.append(txt("span", "group-count", String(count)));
+      sec.append(h);
+    }
+    const ul = txt("ul", "films");
+    ul.append(...children);
+    sec.append(ul);
+    return sec;
+  }
+
+  function viewByFilm(items, cinesById) {
+    const mine = items.filter((i) => i.mine);
+    const rest = items.filter((i) => !i.mine);
+    const blocks = [];
+    if (mine.length) {
+      blocks.push(groupBlock("De tu lista", mine.length, mine.map((i) => filmRow(i, cinesById))));
+      if (rest.length) {
+        blocks.push(groupBlock("Resto de la cartelera", rest.length, rest.map((i) => filmRow(i, cinesById))));
+      }
+    } else if (rest.length) {
+      blocks.push(groupBlock(null, 0, rest.map((i) => filmRow(i, cinesById))));
+    }
+    return blocks;
+  }
+
+  /* --- vista por cine --- */
+
+  function cineRow(item, sessions, cine) {
+    const { p } = item;
+    const li = txt("li", "crow");
+    li.append(posterEl(p, "crow-poster"));
+    const info = txt("div", "crow-info");
+    info.append(txt("h4", "crow-title", p.title));
+    const tags = tagsEl(item);
+    if (tags.children.length) info.append(tags);
+    li.append(info, timesEl(sessions, cine.name));
+    return li;
+  }
+
+  function viewByCine(items, data) {
+    const blocks = [];
+    for (const cine of data.cines) {
+      if (state.cineOff.has(cine.id)) continue;
+      const rows = [];
+      let n = 0;
+      for (const item of items) {
+        const sess = item.p.sesiones.filter((s) => s.cine_id === cine.id);
+        if (!sess.length) continue;
+        n += sess.length;
+        rows.push(cineRow(item, sess, cine));
+      }
+      if (!rows.length) continue;
+      const sec = groupBlock(cine.name, rows.length, rows, "cine-block");
+      sec.querySelector(".group-title").after(
+        txt("p", "group-sub", `${cine.city}. ${plural(n, "sesión", "sesiones")} por venir`));
+      blocks.push(sec);
+    }
+    return blocks;
   }
 
   function renderCines() {
@@ -605,6 +681,8 @@
     el.mineLabel.classList.toggle("is-off", !hasList);
     el.mineLabel.title = hasList ? "" : "Busca tu lista en la pestaña En Netflix para activarlo";
     if (!hasList) el.onlyMine.checked = false;
+    el.groupFilm.setAttribute("aria-pressed", String(state.group === "film"));
+    el.groupCine.setAttribute("aria-pressed", String(state.group === "cine"));
 
     if (!data) { el.shows.replaceChildren(); return; }
     if (!el.chips.children.length) buildChips();
@@ -630,13 +708,15 @@
     }
     items.sort((a, b) => (b.mine - a.mine) || a.p.title.localeCompare(b.p.title, "es", { sensitivity: "base" }));
 
-    el.shows.replaceChildren(...items.map((i) => buildShow(i.p, cinesById, i)));
+    el.shows.replaceChildren(
+      ...(state.group === "cine" ? viewByCine(items, data) : viewByFilm(items, cinesById)));
 
     const dia = data.fecha ? fechaLarga.format(new Date(data.fecha + "T12:00:00")) : "hoy";
     const hora = data.updated_at ? hhmm.format(new Date(data.updated_at)) : "";
     const nMine = items.filter((i) => i.mine).length;
+    const cap = dia.charAt(0).toUpperCase() + dia.slice(1);
     el.cinesMeta.textContent =
-      `${dia}. ${plural(items.length, "película", "películas")} con sesiones por venir` +
+      `${cap}. ${plural(items.length, "película", "películas")} con sesiones por venir` +
       (hasList ? `, ${nMine} de tu lista` : "") +
       (hora ? `. Actualizado a las ${hora}.` : ".");
 
@@ -689,6 +769,7 @@
 
   /* ---------- arranque ---------- */
 
+  state.group = store.get(KEY_GROUP) === "cine" ? "cine" : "film";
   el.api.value = store.get(KEY_API) || defaultApi();
   el.user.value = store.get(KEY_USER) || "";
   const savedList = store.get(KEY_LIST);
@@ -730,6 +811,9 @@
     if (state.cineOff.has(id)) state.cineOff.delete(id); else state.cineOff.add(id);
     renderCines();
   });
+  const setGroup = (g) => { state.group = g; store.set(KEY_GROUP, g); renderCines(); };
+  el.groupFilm.addEventListener("click", () => setGroup("film"));
+  el.groupCine.addEventListener("click", () => setGroup("cine"));
   el.onlyMine.addEventListener("change", renderCines);
   el.version.addEventListener("change", renderCines);
   el.cinesRefresh.addEventListener("click", refreshCines);
